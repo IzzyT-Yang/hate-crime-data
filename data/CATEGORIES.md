@@ -2,7 +2,9 @@
 
 Code: `scripts/build_data.py`. All counts are **incidents**. An incident with two biases (for example anti-Black and anti-Jewish) counts once under each group, but only once in any total.
 
-## 1. Victim group ("who was targeted")
+## 1. Victim race ("who was targeted")
+
+On the site, the 14 groups are one flat list called **Victim race**, ranked by approximate US population (White ~204M, Hispanic / Latino ~62M, Black ~41M, Multiple races ~34M, Asian ~20M, Jewish ~7.5M, American Indian / Alaska Native ~3.7M, Arab ~3.5M, Muslim ~3.5M, Hindu ~2.5M, Buddhist ~2M, Native Hawaiian / Pacific Islander ~0.7M, Sikh ~0.5M, then Other). Sources: 2020 Census for race and Hispanic origin; Pew Research Center and the Arab American Institute for faith and Arab groups, which are rough estimates. Population sets the order only; counts are never divided by it. The family table below is kept for background.
 
 You suggested splitting Asian into finer groups (Indian, Sikh, Southeast Asian, East Asian, West Asian and Middle Eastern). Here is what the authoritative data can and can't support:
 
@@ -57,7 +59,9 @@ FBI `offender_race`, which describes the offender(s) in the incident as recorded
 
 White · Black / African American · Asian · American Indian / Alaska Native · Native Hawaiian / Pacific Islander · Multiple races · **Unknown / not recorded** (FBI "Unknown" plus "Not Specified", about 44% of incidents).
 
-Offender *ethnicity* (Hispanic or not) is not used: it is "Not Specified" for 79% of incidents.
+The list is ranked by approximate US population (2020 Census): White, Black, Multiple, Asian, American Indian / Alaska Native, Native Hawaiian / Pacific Islander, then Unknown.
+
+**Why there's no "Hispanic" offender race:** the FBI, like the Census, treats Hispanic / Latino as an *ethnicity*, recorded in a separate `offender_ethnicity` field. That field is empty before 2013, sparse until 2016, and still "Not Specified" or "Unknown" for most incidents. The site offers it as its own **Ethnicity** section in the Offender filter (Hispanic / Latino, Not Hispanic / Latino, Mixed group, Not recorded), so picking Hispanic only counts incidents where ethnicity was recorded.
 
 ## 4. Time
 

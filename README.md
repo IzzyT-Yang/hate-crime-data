@@ -1,6 +1,6 @@
 # Hate crimes in the US by race and ethnicity, 1991–2025
 
-An interactive dashboard of FBI-reported hate crime incidents against racial, ethnic and ethno-religious groups in the United States. You can slice it by **victim group, crime type, offender race and year**, with markers for 20 key events (9/11, COVID-19, October 7 and others).
+An interactive chart of FBI-reported hate crime incidents against racial, ethnic and ethno-religious groups in the United States. Break it down by **victim race, crime type or offender race**, filter with dropdowns (including offender ethnicity) and a year slider, click lines to highlight and compare them, and open 20 pinned events (9/11, COVID-19, October 7 and others) for details and links.
 
 **Live site:** https://izzyt-yang.github.io/hate-crime-data/
 
