@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hate crimes in the US by race and ethnicity, 1991–2025</title>
-<meta name="claude:search" content="An interactive dark-themed chart of FBI-reported hate crime incidents in the United States from 1991 to 2025. Break the trend down by victim race, crime type or offender race, filter with dropdowns and a year slider, highlight lines by clicking, and open pinned historical events for details and links. Ends with sources and notes on the data.">
+<meta name="claude:search" content="An interactive dark-themed chart of FBI-reported hate crime incidents in the United States from 1991 to 2025. Break the trend down by victim race, crime type or offender race, filter with dropdowns and a year slider, switch victim and offender race to incidents per million people, highlight lines by clicking, and open pinned historical events for details and links. Ends with sources and notes on the data.">
 <meta name="description" content="Interactive chart of FBI-reported hate crime incidents against racial, ethnic and ethno-religious groups in the United States, 1991–2025.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -45,6 +45,10 @@ h1{font-size:clamp(28px,4vw,48px);line-height:1.05;margin:10px 0 12px;max-width:
 .seg button.on{background:var(--paper);color:var(--ink);font-weight:600}
 .seg.dim button{font-family:Fraunces,Georgia,serif;font-size:17px;padding:3px 12px}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+[hidden]{display:none!important}
+.seg button:disabled{opacity:.3;cursor:default}
+.unitnote{color:var(--fog);font-size:12.5px;border-left:2px solid var(--gold);padding:2px 0 2px 10px;margin:0 0 8px;max-width:900px}
+.unitnote b{color:var(--paper);font-weight:600}
 
 /* dropdown filters */
 .frow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0 6px}
@@ -158,6 +162,7 @@ footer{color:var(--dim);font-size:12px;padding:0 0 40px}
         <span class="seg dim" id="dimsel" role="group" aria-label="Break down by"><button data-d="v" class="on">victim race</button><button data-d="o">crime type</button><button data-d="r">offender race</button></span>
       </h2>
       <div class="tools">
+        <div class="seg" id="unit" role="group" aria-label="Units"><button data-u="0" class="on">Count</button><button data-u="1">Per 1M people</button></div>
         <div class="seg" id="mode"><button data-m="lines" class="on">Lines</button><button data-m="stack">Stacked</button><button data-m="share">Share %</button></div>
         <div class="seg" id="grain"><button data-g="y" class="on">Yearly</button><button data-g="m">Monthly</button></div>
       </div>
@@ -166,6 +171,7 @@ footer{color:var(--dim);font-size:12px;padding:0 0 40px}
     <div class="frow" id="frow"></div>
 
     <div class="hlbar" id="hlbar"></div>
+    <div class="unitnote" id="unitnote" hidden></div>
 
     <div id="chart"><div class="tip" id="tip"></div></div>
 
@@ -185,7 +191,7 @@ footer{color:var(--dim);font-size:12px;padding:0 0 40px}
       <p><b>Counting.</b> An incident with two biases, or two crime types, appears in both lines but only once in totals. The Stacked and Share views add the lines up, so they slightly over-count those incidents.</p>
       <p><b>Victim race.</b> The FBI records only "Anti-Asian", not East, Southeast or South Asian. Jewish, Muslim, Hindu, Buddhist and Sikh are FBI religion codes, included because these communities are often targeted for perceived race or ethnicity. Sikh, Hindu and Buddhist start in 2015 and Native Hawaiian / Pacific Islander in 2013. Arab has no data for 2004–2014. Those years are blank, not zero.</p>
       <p><b>Offender race and ethnicity.</b> "Hispanic / Latino" is not a race in FBI data. It's a separate ethnicity field, filled in only from about 2016 and still blank for many incidents. That's why it sits in its own section of the offender filter. About 44% of incidents have an unknown offender race.</p>
-      <p><b>Order of the lists.</b> Groups are ranked by approximate US population, which sets the order only. Counts are <b>not</b> divided by population, so a bigger line doesn't mean higher risk per person.</p>
+      <p><b>Population and per-person rates.</b> Groups are ranked by approximate US population. For victim race and offender race, the <b>Per 1M people</b> switch divides each group's incidents by the population below. It uses one fixed figure for every year, so treat it as a rough guide to relative risk, not a precise rate: early years read a little high for fast-growing groups. "Multiple races" is left out of that view because the FBI code means a mixed group of people, not multiracial Americans. In the Count view, a bigger line doesn't mean higher risk per person.</p>
       <table id="poptable" aria-label="Approximate US population used for ordering"></table>
       <p style="margin-top:10px;font-size:12px;color:var(--fog)">Population sources: 2020 Census (race alone, Hispanic origin, two or more races); Pew Research Center and the Arab American Institute for the religious and Arab groups. Faith-group figures are rough estimates.</p>
       <p><b>Events.</b> Pins mark 18 events and 2 changes in how the FBI counts (hollow pins). Click a pin to keep its card open and follow its link.</p>
@@ -223,12 +229,19 @@ const DIMS={
   o:{key:"o",name:"Crime type",items:O,col:i=>OCOL[O[i].id],missing:()=>false},
   r:{key:"r",name:"Offender race",items:R,col:i=>RCOL[R[i].id],missing:()=>false},
 };
-const FULL={v:(1<<G.length)-1,o:(1<<O.length)-1,r:(1<<R.length)-1,e:(1<<E.length)-1,y0:Y0,y1:Y1,mode:"lines",grain:"y",dim:"v"};
+// population (millions) used for per-person rates; null = no matching population
+DIMS.v.pop=i=>G[i].id==="multi"?null:G[i].popM;
+DIMS.r.pop=i=>R[i].id==="multi"?null:R[i].popM;
+DIMS.o.pop=()=>null;
+const fmtRate=v=>v==null?"":v>=100?d3.format(",.0f")(v):v>=10?d3.format(".1f")(v):d3.format(".2f")(v);
+const FULL={v:(1<<G.length)-1,o:(1<<O.length)-1,r:(1<<R.length)-1,e:(1<<E.length)-1,y0:Y0,y1:Y1,mode:"lines",grain:"y",dim:"v",pc:0};
 const S=Object.assign({},FULL);
+const pcOn=()=>!!S.pc&&S.dim!=="o";
+const effMode=()=>pcOn()?"lines":S.mode; // rates can't be stacked or shared out
 let HL=new Set();          // highlighted series (indices in the current dimension)
 let lockN=null;            // event pin whose card is locked open
 function readHash(){const h=new URLSearchParams(location.hash.slice(1));
-  for(const k of ["v","o","r","e","y0","y1"]) if(h.has(k)&&!isNaN(+h.get(k))) S[k]=+h.get(k);
+  for(const k of ["v","o","r","e","y0","y1","pc"]) if(h.has(k)&&!isNaN(+h.get(k))) S[k]=+h.get(k);
   for(const k of ["mode","grain","dim"]) if(h.has(k)) S[k]=h.get(k);
   if(!DIMS[S.dim]) S.dim="v";
   S.y0=Math.max(Y0,Math.min(S.y0,Y1)); S.y1=Math.max(S.y0,Math.min(S.y1,Y1));}
@@ -310,7 +323,8 @@ function syncYears(){y0i.value=S.y0;y1i.value=S.y1;$("#yearlab").textContent=S.y
 let yt; const onYear=()=>{let a=+y0i.value,b=+y1i.value;if(a>b){if(document.activeElement===y0i)a=b;else b=a;}S.y0=a;S.y1=b;syncYears();clearTimeout(yt);yt=setTimeout(update,60);};
 y0i.oninput=onYear; y1i.oninput=onYear;
 $("#resetall").onclick=()=>{Object.assign(S,FULL);HL.clear();update();};
-document.querySelectorAll("#mode button").forEach(b=>b.onclick=()=>{S.mode=b.dataset.m;update();});
+document.querySelectorAll("#mode button").forEach(b=>b.onclick=()=>{if(b.disabled) return;S.mode=b.dataset.m;update();});
+document.querySelectorAll("#unit button").forEach(b=>b.onclick=()=>{S.pc=+b.dataset.u;update();});
 document.querySelectorAll("#grain button").forEach(b=>b.onclick=()=>{S.grain=b.dataset.g;update();});
 document.querySelectorAll("#dimsel button").forEach(b=>b.onclick=()=>{if(S.dim!==b.dataset.d){S.dim=b.dataset.d;HL.clear();update();}});
 
@@ -330,7 +344,8 @@ function seriesData(C){
   const dim=DIMS[S.dim], monthly=S.grain==="m", src=monthly?C.m:C.y;
   const sel=dim.items.map((_,i)=>i).filter(i=>(S[dim.key]>>i)&1);
   const pts=monthly?d3.range(T).map(t=>({x:Y0+Math.floor(t/12)+(t%12)/12+1/24,y:Y0+Math.floor(t/12),m:t%12,t})):d3.range(NY).map(i=>({x:Y0+i,y:Y0+i,t:i}));
-  const val=(i,p)=>dim.missing(i,p.y)?null:src[S.dim][i][p.t];
+  const pc=pcOn();
+  const val=(i,p)=>{if(dim.missing(i,p.y)) return null;const v=src[S.dim][i][p.t];if(!pc) return v;const pp=dim.pop(i);return pp?v/pp:null;};
   const sumAt=p=>sel.reduce((s,i)=>s+(val(i,p)||0),0);
   return {dim,sel,pts,val,sumAt,monthly,tot:src.tot};
 }
@@ -346,7 +361,7 @@ function render(C){
   const lastX=[]; evs.forEach(e=>{const px=ex(e);let r=lastX.findIndex(v=>px-v>=18);if(r<0){r=lastX.length;lastX.push(px);}else lastX[r]=px;e.row=r;});
   M.t=34+18*Math.max(0,lastX.length-1)+16;
   const vis=pts.filter(p=>p.x>=xa&&p.x<=xb);
-  const share=S.mode==="share", stack=S.mode==="stack";
+  const share=effMode()==="share", stack=effMode()==="stack";
   const ymax=share?1:stack?(d3.max(vis,sumAt)||1):(d3.max(sel,i=>d3.max(vis,p=>val(i,p)))||1);
   y.domain([0,ymax*1.06]).nice().range([H-M.b,M.t]);
   clip.attr("x",M.l).attr("y",0).attr("width",Math.max(0,W-M.r-M.l)).attr("height",H);
@@ -355,10 +370,10 @@ function render(C){
   const xt=monthly&&span<4?d3.axisBottom(x).ticks(Math.min(24,(span+1)*4)).tickFormat(v=>{const yy=Math.floor(v),mm=Math.round((v-yy)*12);return mm===0?yy:MONTHS[mm]||"";})
     :d3.axisBottom(x).ticks(Math.min(span+1,narrow?6:14)).tickFormat(d3.format("d"));
   gX.attr("transform",`translate(0,${H-M.b})`).transition(tr).call(xt.tickSizeOuter(0));
-  gY.attr("transform",`translate(${M.l},0)`).transition(tr).call(d3.axisLeft(y).ticks(6).tickFormat(share?d3.format(".0%"):d3.format("~s")).tickSizeOuter(0));
+  gY.attr("transform",`translate(${M.l},0)`).transition(tr).call(d3.axisLeft(y).ticks(6).tickFormat(share?d3.format(".0%"):pcOn()?d3.format("~g"):d3.format("~s")).tickSizeOuter(0));
   gGrid.attr("transform",`translate(${M.l},0)`).transition(tr).call(d3.axisLeft(y).ticks(6).tickSize(-(W-M.r-M.l)).tickFormat(""));
   const curve=d3.curveMonotoneX;
-  const key=S.mode+S.grain+S.dim;
+  const key=effMode()+S.grain+S.dim+(pcOn()?"pc":"");
   if(key!==lastKey){gPlot.selectAll("*").remove();gLbl.selectAll("*").remove();lastKey=key;}
   let ends=[];
   if(stack){
@@ -451,9 +466,10 @@ function hover(mx){
   if(HL.size) list=list.filter(d=>HL.has(d.i)).concat(list.filter(d=>!HL.has(d.i)));
   const s=sumAt(p);
   let h=`<div class="t">${monthly?MONTHS[p.m]+" ":""}${p.y}</div><div class="muted" style="margin-bottom:4px">${fmt(tot[p.t])} incidents in view</div>`;
-  list.slice(0,10).forEach(d=>{const ch=d.pv?d.v/d.pv-1:null;const v=S.mode==="share"?d3.format(".1%")(s?d.v/s:0):fmt(d.v);
+  list.slice(0,10).forEach(d=>{const ch=d.pv?d.v/d.pv-1:null;const v=effMode()==="share"?d3.format(".1%")(s?d.v/s:0):pcOn()?fmtRate(d.v):fmt(d.v);
     h+=`<div class="row" style="opacity:${HL.size&&!HL.has(d.i)?.45:1}"><span class="sw" style="background:${dim.col(d.i)}"></span>${esc(short(dim.items[d.i].label))}<span class="n">${v}</span><span class="d" style="color:${ch==null?"var(--fog)":ch>0?"#E9727F":"#9CCB7A"}">${ch==null||!isFinite(ch)?"":pct(ch)}</span></div>`;});
   if(list.length>10) h+=`<div class="muted">+ ${list.length-10} more</div>`;
+  if(pcOn()) h+=`<div class="muted" style="margin-top:4px;font-size:11px">Values = incidents per 1M people in the group</div>`;
   h+=`<div class="muted" style="margin-top:4px;font-size:11px">% = change vs. ${monthly?"same month last year":"previous year"}</div>`;
   tip.classList.remove("locked"); tip.innerHTML=h; placeTip(x(p.x),M.t+10);
 }
@@ -496,7 +512,11 @@ function headline(C){
 function update(){
   const C=compute();
   syncDropdowns(); syncYears(); writeHash();
-  document.querySelectorAll("#mode button").forEach(b=>b.classList.toggle("on",b.dataset.m===S.mode));
+  document.querySelectorAll("#mode button").forEach(b=>{b.classList.toggle("on",b.dataset.m===effMode());b.disabled=pcOn()&&b.dataset.m!=="lines";b.title=b.disabled?"Not available for per-person rates":"";});
+  document.querySelectorAll("#unit button").forEach(b=>b.classList.toggle("on",+b.dataset.u===+S.pc));
+  $("#unit").hidden=S.dim==="o";
+  const un=$("#unitnote"); un.hidden=!pcOn();
+  if(pcOn()) un.innerHTML=`Showing <b>incidents ${S.grain==="m"?"per month":"per year"} per 1 million US residents ${S.dim==="v"?"in the targeted group":"of the offender's race"}</b>. Each group uses one fixed population, listed in the notes below. ${S.dim==="v"?"Multiple races and Other":"Multiple races and Unknown"} have no matching population and are hidden.${S.dim==="r"?" About 44% of incidents have no offender race recorded, so these rates are lower bounds.":""}`;
   document.querySelectorAll("#grain button").forEach(b=>b.classList.toggle("on",b.dataset.g===S.grain));
   document.querySelectorAll("#dimsel button").forEach(b=>b.classList.toggle("on",b.dataset.d===S.dim));
   [...HL].forEach(i=>{if(!((S[DIMS[S.dim].key]>>i)&1)) HL.delete(i);});
