@@ -327,14 +327,13 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeDropdowns();un
 
 /* ---------- highlight bar ---------- */
 function hlbar(){
-  const dim=DIMS[S.dim], n=HL.size, filtered=dim.keys.some(k=>S[k]!==FULL[k]);
+  const dim=DIMS[S.dim], n=HL.size;
   const names=[...HL].map(i=>short(dim.items[i].label));
   $("#hlbar").innerHTML=n
-    ? `<span><b>${n}</b> highlighted: ${esc(names.slice(0,4).join(", "))}${n>4?"…":""}</span><button class="btn gold" id="applyhl">Show only these</button><button class="btn" id="clearhl">Clear highlight</button><span class="sp"></span><button class="btn" id="showall" ${filtered?"":"disabled"}>Show all ${dim.name.toLowerCase()}s</button>`
-    : `<span>Click a line or its name to highlight it; click more to compare, click again to un-highlight.</span><span class="sp"></span><button class="btn" id="showall" ${filtered?"":"disabled"}>Show all ${dim.name.toLowerCase()}s</button>`;
+    ? `<span><b>${n}</b> highlighted: ${esc(names.slice(0,4).join(", "))}${n>4?"…":""}</span><button class="btn gold" id="applyhl">Show only these</button><button class="btn" id="clearhl">Clear highlight</button>`
+    : `<span>Click a line or its name to highlight it; click more to compare, click again to un-highlight.</span>`;
   const ap=$("#applyhl"); if(ap) ap.onclick=()=>{if(S.dim==="r"){S.r=[...HL].reduce((a,i)=>a|(1<<RX[i].race),0);S.e=[...HL].reduce((a,i)=>a|(1<<RX[i].eth),0);}else S[dim.key]=[...HL].reduce((a,i)=>a|(1<<i),0);HL.clear();update();};
   const cl=$("#clearhl"); if(cl) cl.onclick=()=>{HL.clear();applyDims();hlbar();};
-  $("#showall").onclick=()=>{dim.keys.forEach(k=>S[k]=FULL[k]);HL.clear();update();};
 }
 function toggleHL(i){HL.has(i)?HL.delete(i):HL.add(i);applyDims();hlbar();}
 
